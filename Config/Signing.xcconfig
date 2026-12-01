@@ -1,0 +1,13 @@
+// 코드 서명 설정. 기본값은 임시 서명(ad-hoc)이다.
+// 개발 인증서를 쓰려면 아래 세 값을 다음처럼 바꾼다.
+//   CODE_SIGN_STYLE = Automatic
+//   CODE_SIGN_IDENTITY = Apple Development
+//   DEVELOPMENT_TEAM = <팀 ID>
+CODE_SIGN_STYLE = Manual
+CODE_SIGN_IDENTITY = -
+DEVELOPMENT_TEAM =
+ENABLE_HARDENED_RUNTIME = NO
+
+// scripts/build-app.sh는 빌드할 때마다 CURRENT_PROJECT_VERSION을 새 값으로 넘긴다.
+MARKETING_VERSION = 1.0
+CURRENT_PROJECT_VERSION = 1

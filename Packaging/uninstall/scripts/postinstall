@@ -1,0 +1,99 @@
+#!/bin/zsh -f
+# 볼륨 믹서를 제거한다. 제거 패키지를 열면 설치 프로그램이 root로 실행한다.
+#
+# 앱을 먼저 정상 종료해 기본 출력을 실제 장치로 돌려놓은 뒤 드라이버를 지운다.
+# 한 단계가 실패해도 나머지를 계속 지운다. 앱, 드라이버, 자동 실행이 남으면 실패로 끝내 설치 프로그램이 알리게 한다.
+set -u
+export PATH=/usr/bin:/bin:/usr/sbin:/sbin
+
+label=com.yun.VolumeMixer
+driver=/Library/Audio/Plug-Ins/HAL/VolumeMixerDriver.driver
+lsregister=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+
+# 로그인한 사용자. 로그인 화면에서 실행되면 사용자 쪽 작업을 건너뛴다.
+console_user=$(stat -f %Su /dev/console)
+console_uid=""
+user_home=""
+if [[ -n $console_user && $console_user != root && $console_user != loginwindow ]]; then
+    console_uid=$(id -u "$console_user")
+    user_home=$(dscl . -read "/Users/$console_user" NFSHomeDirectory | sed 's/^NFSHomeDirectory: //')
+fi
+
+as_user() {
+    launchctl asuser "$console_uid" sudo -H -u "$console_user" "$@"
+}
+
+# 지운 앱이 시스템 목록에 남지 않게 한다.
+unregister() {
+    [[ -d $1 && -n $console_uid ]] || return 0
+    as_user "$lsregister" -u "$1" 2>/dev/null
+}
+
+typeset -U apps
+apps=(/Applications/VolumeMixer.app)
+agent=""
+if [[ -n $user_home ]]; then
+    agent="$user_home/Library/LaunchAgents/$label.plist"
+    apps+=("$user_home/Applications/VolumeMixer.app")
+    # 다른 폴더로 옮겼어도 자동 실행이 가리키는 앱을 찾아 지운다.
+    registered=$(plutil -extract ProgramArguments.0 raw "$agent" 2>/dev/null)
+    if [[ $registered == /*/VolumeMixer.app/Contents/MacOS/VolumeMixer ]]; then
+        apps+=("${registered%/Contents/MacOS/VolumeMixer}")
+    fi
+fi
+
+# 앱을 정상 종료한다. 끝나지 않으면 강제로 끝낸다.
+if [[ -n $console_uid ]]; then
+    launchctl bootout "gui/$console_uid/$label" 2>/dev/null
+fi
+pkill -x VolumeMixer 2>/dev/null
+for _ in {1..50}; do
+    pgrep -x VolumeMixer >/dev/null || break
+    sleep 0.1
+done
+pkill -9 -x VolumeMixer 2>/dev/null
+# AI 클라이언트가 실행한 MCP 서버도 끝낸다. 앱을 지운 뒤에는 쓸 수 없다.
+pkill -x volume-mixer-mcp 2>/dev/null
+
+for app in "${apps[@]}"; do
+    unregister "$app"
+    rm -rf "$app"
+done
+if [[ -n $agent ]]; then
+    rm -f "$agent"
+fi
+rm -rf "$driver"
+killall coreaudiod 2>/dev/null
+
+optional=()
+if [[ -n $user_home ]]; then
+    as_user defaults delete "$label" 2>/dev/null
+    as_user tccutil reset All "$label" >/dev/null 2>&1
+    rm -f "$user_home/Library/Preferences/$label.plist"
+    # MCP 서버와 통신하는 소켓 폴더.
+    rm -rf "$user_home/Library/Application Support/$label"
+    # 이전 버전의 확장이 남긴 폴더.
+    rm -rf "$user_home/Library/Containers/$label.Controls"
+    rm -rf "$user_home/Library/Application Scripts/$label.Controls"
+    optional=(
+        "$user_home/Library/Preferences/$label.plist"
+        "$user_home/Library/Application Support/$label"
+        "$user_home/Library/Containers/$label.Controls"
+        "$user_home/Library/Application Scripts/$label.Controls"
+    )
+fi
+
+# 결과는 설치 로그(/var/log/install.log)에 남는다.
+for item in "${optional[@]}"; do
+    if [[ -e $item ]]; then
+        print -r -- "지우지 못함(동작에는 영향 없음): $item"
+    fi
+done
+failed=0
+for item in "${apps[@]}" "$driver" $agent; do
+    if [[ -e $item ]]; then
+        print -r -- "지우지 못함: $item"
+        failed=1
+    fi
+done
+exit $failed
