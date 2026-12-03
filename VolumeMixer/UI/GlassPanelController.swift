@@ -39,6 +39,8 @@ final class PanelPresentation {
     var opacity = 0.0
     /// 창 위쪽이 상단 바 뒤로 들어간 높이. 패널을 여는 화면의 상단 바 높이다.
     var menuBarHeight: CGFloat = 0
+    /// 패널을 여는 화면에서 상단 바와 Dock을 뺀 높이.
+    var availableHeight: CGFloat = .infinity
 }
 
 /// 패널이 열리고 닫히는 움직임. 실제 제어 센터 타일의 녹화를 프레임별로 재서 맞춘 값이고, 블러도 같은 곡선을 따른다.
@@ -143,6 +145,7 @@ final class GlassPanelController {
         anchorWindow = buttonWindow
         shownAt = Date()
         presentation.menuBarHeight = Self.menuBarHeight(of: buttonWindow)
+        presentation.availableHeight = (buttonWindow.screen ?? NSScreen.main)?.visibleFrame.height ?? .infinity
         hosting.view.layoutSubtreeIfNeeded()
         panel.setFrame(frame(size: currentSize, below: buttonWindow), display: true)
 

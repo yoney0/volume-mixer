@@ -10,7 +10,7 @@ public enum MixerTool: String, CaseIterable, Sendable {
     case setPanelGlass = "set_panel_glass"
 
     /// 패널 메뉴의 유리 이름. VolumeMixerCore의 `PanelGlassStyle` 제목과 순서가 같아야 한다.
-    public static let glassStyleTitles = ["기본", "자동", "검정", "흰색"]
+    public static let glassStyleTitles = ["기본", "자동", "틴트", "검정", "흰색"]
 
     /// MCP 클라이언트가 사람에게 보여 주는 이름.
     public var title: String {
@@ -44,7 +44,7 @@ public enum MixerTool: String, CaseIterable, Sendable {
                 + "고를 수 있는 장치는 get_mixer_state의 outputDevices와 inputDevices에 있습니다."
         case .setPanelGlass:
             "볼륨 믹서 패널 타일의 유리를 바꿉니다. 기본은 투명한 클리어 유리이고, 자동은 시스템 화면 모드를 따르며, "
-                + "검정과 흰색은 그 색의 유리입니다. 패널이 닫혀 있으면 다음에 열 때 보입니다."
+                + "틴트는 뒤 배경이 비치는 어두운 유리이고, 검정과 흰색은 그 색의 유리입니다. 패널이 닫혀 있으면 다음에 열 때 보입니다."
         }
     }
 
@@ -83,7 +83,7 @@ public enum MixerTool: String, CaseIterable, Sendable {
                 "style": [
                     "type": "string",
                     "enum": .array(Self.glassStyleTitles.map(JSONValue.string)),
-                    "description": "기본, 자동, 검정, 흰색 중 하나",
+                    "description": "기본, 자동, 틴트, 검정, 흰색 중 하나",
                 ],
             ]
             required = ["style"]

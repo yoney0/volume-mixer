@@ -373,7 +373,7 @@ struct MixerCommandExecutorTests {
 
         let invalid = await fixture.call(.setPanelGlass, ["style": "보라"])
         #expect(invalid.isError)
-        #expect(invalid.text.contains("기본, 자동, 검정, 흰색"))
+        #expect(invalid.text.contains("기본, 자동, 틴트, 검정, 흰색"))
         #expect(fixture.glass.style == .regular)
     }
 

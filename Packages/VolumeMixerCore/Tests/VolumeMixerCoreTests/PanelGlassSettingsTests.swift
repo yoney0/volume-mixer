@@ -43,9 +43,9 @@ struct PanelGlassSettingsTests {
         #expect(PanelGlassSettings(defaults: defaults).style == .standard)
     }
 
-    @Test("메뉴는 기본, 자동, 검정, 흰색 순서로 보인다")
+    @Test("메뉴는 기본, 자동, 틴트, 검정, 흰색 순서로 보인다")
     func listsStylesInOrder() {
-        #expect(PanelGlassStyle.allCases.map(\.title) == ["기본", "자동", "검정", "흰색"])
-        #expect(PanelGlassStyle.allCases == [.clear, .regularAuto, .regular, .regularWhite])
+        #expect(PanelGlassStyle.allCases.map(\.title) == ["기본", "자동", "틴트", "검정", "흰색"])
+        #expect(PanelGlassStyle.allCases == [.clear, .regularAuto, .regular, .regularBlack, .regularWhite])
     }
 }

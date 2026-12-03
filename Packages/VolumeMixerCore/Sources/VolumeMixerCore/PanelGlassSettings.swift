@@ -7,8 +7,10 @@ public enum PanelGlassStyle: String, CaseIterable, Sendable {
     case clear
     /// 시스템 화면 모드를 따르는 레귤러 유리. 라이트 모드에서는 흰색, 다크 모드에서는 검정이다.
     case regularAuto
-    /// 뒤를 더 흐리게 가리는 어두운 레귤러 유리. 글자는 흰색이다.
+    /// 뒤 배경이 비치는, 검은 틴트를 연하게 깐 레귤러 유리. 글자는 흰색이다.
     case regular
+    /// 검은색을 진하게 깐 레귤러 유리. 글자는 흰색이다.
+    case regularBlack
     /// 밝은 레귤러 유리. 글자는 검은색이다.
     case regularWhite
 
@@ -19,7 +21,8 @@ public enum PanelGlassStyle: String, CaseIterable, Sendable {
         switch self {
         case .clear: "기본"
         case .regularAuto: "자동"
-        case .regular: "검정"
+        case .regular: "틴트"
+        case .regularBlack: "검정"
         case .regularWhite: "흰색"
         }
     }

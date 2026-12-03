@@ -10,6 +10,8 @@ private enum PanelMetrics {
     static let tilePadding: CGFloat = 12
     /// 어떤 배경에서도 글자가 읽히도록 타일에 까는 틴트의 세기. 흰 글자에는 검은 틴트, 검은 글자에는 흰 틴트를 쓴다.
     static let tileTint: Double = 0.30
+    /// 검정 유리에 까는 틴트의 세기. 뒤 배경이 거의 비치지 않는다.
+    static let blackTileTint: Double = 0.72
     static let secondaryTextOpacity: Double = 0.82
     /// 뒤 배경이 알아볼 수 있을 만큼만 흐리게 한다. 가장자리로 갈수록 0까지 줄어든다.
     static let blurRadius: CGFloat = 1.2
@@ -27,6 +29,7 @@ private struct PanelLook: Equatable {
     var usesClearGlass: Bool
     /// 글자와 막대, 버튼, 타일 틴트가 따르는 색 모드.
     var colorScheme: ColorScheme
+    var tint = PanelMetrics.tileTint
 
     var glass: Glass {
         usesClearGlass ? .clear : .regular
@@ -39,8 +42,9 @@ private extension PanelGlassStyle {
         switch self {
         case .clear: PanelLook(usesClearGlass: true, colorScheme: .dark)
         case .regular: PanelLook(usesClearGlass: false, colorScheme: .dark)
+        case .regularBlack: PanelLook(usesClearGlass: false, colorScheme: .dark, tint: PanelMetrics.blackTileTint)
         case .regularWhite: PanelLook(usesClearGlass: false, colorScheme: .light)
-        case .regularAuto: PanelLook(usesClearGlass: false, colorScheme: system)
+        case .regularAuto: (system == .dark ? PanelGlassStyle.regularBlack : .regularWhite).look(system: system)
         }
     }
 }
@@ -65,7 +69,6 @@ struct MixerPanelView: View {
     let presentation: PanelPresentation
     let glass: PanelGlassSettings
 
-    @State private var contentHeight: CGFloat = 0
     /// 시스템 화면 모드. 이 뷰 안쪽은 유리 종류에 맞춘 모드로 바꿔 쓴다.
     @Environment(\.colorScheme) private var systemColorScheme
     /// 화면에 보이는 모습. 패널이 열려 있는 동안 바뀌면 페이드로 넘어간다.
@@ -93,7 +96,10 @@ struct MixerPanelView: View {
     }
 
     var body: some View {
-        ScrollView {
+        GlassDropdownScrollView(
+            maximumHeight: PanelMetrics.maximumScrollHeight,
+            maximumOpenHeight: presentation.availableHeight - Self.contentInsets.top
+        ) {
             VStack(spacing: PanelMetrics.tileSpacing) {
                 if mixer.permission == .denied {
                     PermissionNotice()
@@ -108,11 +114,7 @@ struct MixerPanelView: View {
                 DeviceTile(title: "입력", symbol: "mic.fill", scope: .input, emptyMessage: "입력 장치가 없습니다", devices: devices)
                     .zIndex(1)
             }
-            .glassDropdownHost()
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
         }
-        .scrollBounceBehavior(.basedOnSize)
-        .frame(height: min(max(contentHeight, 1), PanelMetrics.maximumScrollHeight))
         .frame(width: PanelMetrics.width)
         .foregroundStyle(textColor, textColor.opacity(PanelMetrics.secondaryTextOpacity))
         .padding(.top, windowInsets.top)
@@ -172,7 +174,7 @@ private struct Tile<Content: View>: View {
                 ZStack {
                     // 틴트를 유리 안에 넣어 유리 가장자리의 빛이 틴트에 덮이지 않게 한다.
                     ForEach([glass]) { layer in
-                        shape.fill((layer.look.colorScheme == .dark ? Color.black : Color.white).opacity(PanelMetrics.tileTint))
+                        shape.fill((layer.look.colorScheme == .dark ? Color.black : Color.white).opacity(layer.look.tint))
                             .glassEffect(layer.look.glass, in: shape)
                             .environment(\.colorScheme, layer.look.colorScheme)
                             .transition(.opacity)

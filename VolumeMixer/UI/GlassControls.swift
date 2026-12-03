@@ -312,23 +312,47 @@ private struct GlassDropdownHeightKey: PreferenceKey {
     }
 }
 
-private struct GlassDropdownHost: ViewModifier {
+/// 드롭다운이 들어 있는 스크롤 영역.
+///
+/// 평소에는 `maximumHeight`까지만 커진다. 목록이 열려 있는 동안에는 목록이 잘리지 않도록 `maximumOpenHeight`까지 커진다.
+struct GlassDropdownScrollView<Content: View>: View {
+    let maximumHeight: CGFloat
+    let maximumOpenHeight: CGFloat
+    @ViewBuilder let content: Content
+
+    @State private var contentHeight: CGFloat = 0
     @State private var requiredHeight: CGFloat = 0
+    @State private var scrollOffset: CGFloat = 0
+    @State private var scrollPosition = ScrollPosition()
 
-    func body(content: Content) -> some View {
-        content
-            .coordinateSpace(.named(DropdownMetrics.coordinateSpace))
-            .frame(minHeight: requiredHeight, alignment: .top)
-            .onPreferenceChange(GlassDropdownHeightKey.self) { [$requiredHeight] height in
-                $requiredHeight.wrappedValue = height
-            }
+    private var height: CGFloat {
+        let resting = min(contentHeight, maximumHeight)
+        let open = min(requiredHeight - scrollOffset, maximumOpenHeight)
+        return max(resting, open, 1)
     }
-}
 
-extension View {
-    /// 안쪽 드롭다운 목록이 패널 밖으로 잘리지 않도록, 목록이 열려 있는 동안 내용 높이를 늘린다.
-    func glassDropdownHost() -> some View {
-        modifier(GlassDropdownHost())
+    var body: some View {
+        ScrollView {
+            content
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
+                .coordinateSpace(.named(DropdownMetrics.coordinateSpace))
+                .frame(minHeight: requiredHeight, alignment: .top)
+        }
+        .scrollPosition($scrollPosition)
+        .scrollBounceBehavior(.basedOnSize)
+        .onScrollGeometryChange(for: CGFloat.self) { max($0.contentOffset.y + $0.contentInsets.top, 0) } action: { _, offset in
+            scrollOffset = offset
+        }
+        .onPreferenceChange(GlassDropdownHeightKey.self) { [$requiredHeight] height in
+            $requiredHeight.wrappedValue = height
+        }
+        .onChange(of: requiredHeight) { _, required in
+            // 화면이 낮아 더 커질 수 없으면 목록 끝이 보이도록 스크롤한다.
+            if required - scrollOffset > maximumOpenHeight {
+                scrollPosition.scrollTo(y: required - maximumOpenHeight)
+            }
+        }
+        .frame(height: height)
     }
 }
 
@@ -347,6 +371,8 @@ struct GlassDropdown<ID: Hashable>: View {
     @Binding var selection: ID
 
     @State private var isOpen = false
+    /// 목록이 놓일 자리를 확보할지. 닫히는 움직임이 끝날 때까지 유지해 목록이 도중에 잘리지 않게 한다.
+    @State private var reservesSpace = false
     @State private var highlightedIndex = 0
     /// 막대에 실제 선택 대신 보여 줄 항목. 장치가 바뀌기를 기다리는 동안 쓴다.
     @State private var previewID: ID?
@@ -401,7 +427,7 @@ struct GlassDropdown<ID: Hashable>: View {
             }
             .preference(
                 key: GlassDropdownHeightKey.self,
-                value: isOpen ? barTop + listHeight + DropdownMetrics.bottomMargin : 0
+                value: reservesSpace ? barTop + listHeight + DropdownMetrics.bottomMargin : 0
             )
             .onChange(of: selection) {
                 previewID = nil
@@ -481,14 +507,24 @@ struct GlassDropdown<ID: Hashable>: View {
         if open {
             topID = previewID ?? selection
             highlightedIndex = 0
+            reservesSpace = true
+            withAnimation(.liquidGlass) { isOpen = true }
         } else {
             previewID = nil
+            closeList()
         }
-        withAnimation(.liquidGlass) { isOpen = open }
+    }
+
+    private func closeList() {
+        withAnimation(.liquidGlass) {
+            isOpen = false
+        } completion: {
+            if !isOpen { reservesSpace = false }
+        }
     }
 
     private func choose(_ index: Int) {
-        withAnimation(.liquidGlass) { isOpen = false }
+        closeList()
         apply(index)
     }
 
